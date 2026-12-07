@@ -99,6 +99,40 @@ class LlmClient:
         except Exception:
             return None
 
+    async def ver_imagen(self, system: str, user: str,
+                        imagen_bytes: bytes, mime: str = "image/png",
+                        max_tokens: int | None = None) -> str | None:
+        """Envía una imagen al LLM (Gemini fue el modelo multimodal 'vision').
+
+        Devuelve la descripción/texto del LLM o None si falla. Solo Gemini:
+        si el proveedor es openrouter se devuelve None (OpenRouter necesita
+        otro formato para imágenes y su uso es decisión del operador).
+        """
+        if self.provider != "gemini" or not self.gemini_key:
+            return None
+        import base64
+        import httpx
+        url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+               f"{self.modelo}:generateContent")
+        body = {
+            "contents": [{"parts": [
+                {"text": user},
+                {"inline_data": {"mime_type": mime,
+                                 "data": base64.b64encode(imagen_bytes).decode()}},
+            ]}],
+            "generationConfig": {"maxOutputTokens": max_tokens or 500,
+                                 "temperature": 0.0},
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                resp = await client.post(url, params={"key": self.gemini_key}, json=body)
+                resp.raise_for_status()
+                data = resp.json()
+                parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+                return "".join(p.get("text", "") for p in parts) or None
+        except Exception:
+            return None
+
     async def _completar_openrouter(self, system: str, user: str,
                                     max_tokens: int | None, temperatura: float) -> str | None:
         """OpenRouter: POST /api/v1/chat/completions (formato OpenAI)."""

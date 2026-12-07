@@ -59,7 +59,7 @@ Referencias reales estudiadas: **Holded, Quipu, Billin, Anfix, Declarando, Sage,
 
 ### Fase 2 — La IA trabaja (coste mínimo, ver §4)
 - [x] **LLM conectado al chat de GESTIA**: `agents/llm_client.py` (Gemini por defecto con `GEMINI_API_KEY`, modelo `gemini-3.5-flash-lite`; OpenRouter alternativo con `GESTIA_LLM_PROVIDER=openrouter`). El especialista redacta su respuesta final con el LLM + KB curada (`_refinar_con_llm`), con fallback seguro a reglas si no hay clave o falla. Verificado E2E: chat contable → `redactado_con_llm: True`.
-- [ ] OCR con IA de facturas — leer PDF/imagen y proponer campos (emisor, base, IVA) para que el cliente valide.
+- [x] **OCR con IA de facturas**: botón "🤖 Extraer con IA" en el portal cliente — sube PDF/imagen, Gemini (`gemini-3.5-flash-lite`, multimodal) extrae emisor/NIF/fecha/nº/concepto/base/IVA/total y los pre-rellena para que el cliente valide. Seguro: la sugerencia nunca se registra sin validación (el agente propone, el cliente decide). Vía `web/services/extraccion.py` (imagen→visión, PDF→texto) + `/client/facturas/extraer`.
 - [ ] Categorización automática de gastos sugerida por IA con validación humana.
 - [ ] Asistente que calcula el modelo (303/130/111) a partir de los datos del tenant y lo presenta a la asesoría para revisión.
 

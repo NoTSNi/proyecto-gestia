@@ -230,6 +230,37 @@ async def facturas(request: Request):
     )
 
 
+@router.post("/facturas/extraer")
+async def extraer_datos_factura(request: Request):
+    """Extrae los campos de una factura (PDF/imagen) con IA para pre-rellenar.
+
+    Devuelve JSON {campos: {...}} o {campos: {}, error: "..."}. La sugerencia
+    NO se registra: el cliente valida/corrige en el formulario y solo entonces
+    se crea la factura (el agente propone, el cliente decide).
+    """
+    from fastapi.responses import JSONResponse
+    from web.services.extraccion import extraer_factura
+    from web.services.vault import _magic_bytes
+
+    user, empresa = await _get_tenant_or_401(request)
+    form = await request.form()
+    archivo = form.get("archivo")
+    if archivo is None or not getattr(archivo, "filename", ""):
+        return JSONResponse({"campos": {}, "error": "sinarchivo"})
+
+    contenido = await archivo.read()
+    ext_real = _magic_bytes(contenido)
+    mime = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg"}.get(ext_real or "", "")
+    if not mime:
+        return JSONResponse({"campos": {}, "error": "tipo_no_soportado"})
+
+    try:
+        campos = await extraer_factura(contenido, mime)
+        return JSONResponse({"campos": campos or {}, "ok": bool(campos)})
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"campos": {}, "error": f"extraccion: {e}"})
+
+
 @router.post("/facturas/subir")
 async def subir_factura(request: Request):
     """Sube una factura manualmente (datos a validar por el cliente)."""
