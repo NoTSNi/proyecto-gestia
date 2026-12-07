@@ -257,9 +257,61 @@ class EnhancedSpecialistBase(BaseAgent, ABC):
             # Fase F: enriquecer con conocimiento curado del dominio (citas + fuentes)
             if response.success:
                 await self._enrich_with_kb(query, response)
+                # Fase 2.6: redactar la respuesta final con LLM real (fallback a reglas)
+                await self._refinar_con_llm(query, response, context)
             return response
         except Exception as e:
             return self.build_error_response(str(e))
+
+    async def _refinar_con_llm(self, query: str, response: AgentResponse,
+                               context: AgentContext) -> None:
+        """Reescribe la respuesta del especialista con LLM real (Fase 2.6).
+
+        - El LLM solo REDACTE el texto conservando el contenido, las fuentes y
+          la estructura de datos del especialista (que sigue siendo la fuente de
+          verdad para la web).
+        - Si el LLM no está disponible, falla o supera timeout → se conserva la
+          respuesta de reglas (fallback seguro, nunca se rompe).
+        - Regla del sistema: mantiene el aviso "el agente propone, la asesoría
+          decide" cuando aplica.
+        """
+        from agents.llm_client import LLM
+        if not LLM.disponible:
+            return
+        try:
+            texto_base = response.response or ""
+            kb_refs = (response.data or {}).get("kb_references", [])
+            block_kb = "\n".join(
+                f"- {r.get('titulo','')}: {r.get('texto','')} (fuentes: {', '.join(r.get('fuentes',[]))})"
+                for r in kb_refs
+            ) if kb_refs else "(sin referencias normativas adicionales)"
+
+            system = (
+                "Eres el especialista de una gestoría española. Reescribes una "
+                "respuesta técnica en español, natural y útil para un cliente o "
+                "asesor. NO inventes datos ni plazos: usa exclusivamente el "
+                f"contexto del asistente {self.domain} indicado abajo. Mantén la "
+                "normativa citada, los plazos y pasos. Si es consejo fiscal/legal, "
+                "termina recordando que la asesoría debe confirmar antes de actuar."
+            )
+            user = (
+                f"CONSULTA DEL USUARIO: {query}\n\n"
+                f"RESPUESTA TÉCNICA ACTUAL (especialista {self.domain}):\n{texto_base}\n\n"
+                f"BASE NORMATIVA (usa solo esto):\n{block_kb}\n\n"
+                "Reescribe la respuesta de forma natural y clara (mismo contenido, "
+                "más fluida), sin añadir información externa."
+            )
+            redaccion = await LLM.completar(system, user)
+            if redaccion and redaccion.strip():
+                # Conservamos la respuesta y marcamos que fue redactada por LLM
+                response.response = redaccion.strip()
+                if response.data is None:
+                    response.data = {}
+                response.data["redactado_con_llm"] = True
+                response.data["modelo_llm"] = LLM.modelo
+        except Exception:
+            # Fallback: se conserva la respuesta de reglas
+            pass
 
     async def _enrich_with_kb(self, query: str, response: AgentResponse) -> None:
         """Añade al response las referencias de la KB curada del dominio (Fase F).

@@ -58,10 +58,10 @@ Referencias reales estudiadas: **Holded, Quipu, Billin, Anfix, Declarando, Sage,
 - [ ] Migrar avisos de plazos pendientes a notificaciones visuales del cliente (además del email del cron).
 
 ### Fase 2 — La IA trabaja (coste mínimo, ver §4)
-6. **LLM conectado al chat de GESTIA** (sustituir la respuesta de reglas por un LLM barato con la KB curada por dominio). → Fase H original.
-7. **OCR con IA de facturas** — leer PDF/imagen y proponer campos (emisor, base, IVA) *para que el cliente valide* → menos tecleado.
-8. **Categorización automática de gastos** sugerida por IA (transporte, hostelería, oficina...) con validación humana.
-9. **Asistente que calcula el modelo** (303/130/111) a partir de los datos del tenant y lo presenta a la asesoría para revisión (no presenta solo).
+- [x] **LLM conectado al chat de GESTIA**: `agents/llm_client.py` (Gemini por defecto con `GEMINI_API_KEY`, modelo `gemini-3.5-flash-lite`; OpenRouter alternativo con `GESTIA_LLM_PROVIDER=openrouter`). El especialista redacta su respuesta final con el LLM + KB curada (`_refinar_con_llm`), con fallback seguro a reglas si no hay clave o falla. Verificado E2E: chat contable → `redactado_con_llm: True`.
+- [ ] OCR con IA de facturas — leer PDF/imagen y proponer campos (emisor, base, IVA) para que el cliente valide.
+- [ ] Categorización automática de gastos sugerida por IA con validación humana.
+- [ ] Asistente que calcula el modelo (303/130/111) a partir de los datos del tenant y lo presenta a la asesoría para revisión.
 
 ### Fase 3 — El portal conversacional (lo que te separa del resto)
 10. **Chat contextual** en el portal del cliente que recuerda SU información (no genérico): "¿me quedan pagos pendientes? ¿cuánto he facturado este trimestre?"
