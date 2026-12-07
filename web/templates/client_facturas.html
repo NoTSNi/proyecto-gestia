@@ -13,6 +13,22 @@
     <div class="px-4 py-3 bg-danger-500/10 border border-danger-500/30 rounded-lg text-sm text-danger-400">Indica al menos el emisor o el concepto para registrar la factura.</div>
     {% endif %}
 
+    <!-- Resumen de estados -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-surface-900/50 border border-border-subtle rounded-xl p-5">
+            <p class="text-2xl font-semibold text-warning-500">{{ pendientes|length }}</p>
+            <p class="text-sm text-text-tertiary mt-1">Pendientes de validación</p>
+        </div>
+        <div class="bg-surface-900/50 border border-border-subtle rounded-xl p-5">
+            <p class="text-2xl font-semibold text-success-500">{{ validadas|length }}</p>
+            <p class="text-sm text-text-tertiary mt-1">Facturas validadas</p>
+        </div>
+        <div class="bg-surface-900/50 border border-border-subtle rounded-xl p-5">
+            <p class="text-2xl font-semibold text-text-primary">{{ pendientes|length + validadas|length }}</p>
+            <p class="text-sm text-text-tertiary mt-1">Facturas registradas</p>
+        </div>
+    </section>
+
     <!-- Alta manual de factura -->
     <section class="bg-surface-900/50 border border-border-subtle rounded-2xl p-6">
         <h3 class="font-semibold text-text-primary mb-1">Registrar factura</h3>

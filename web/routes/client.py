@@ -39,6 +39,43 @@ async def _get_tenant_or_401(request: Request):
     return user, empresa
 
 
+@router.get("/miperfil", response_class=HTMLResponse)
+async def mi_perfil(request: Request):
+    """El cliente ve y edita sus datos de contacto."""
+    user, empresa = await _get_tenant_or_401(request)
+    return await request.app.state.render_template(
+        "client_miperfil.html",
+        {
+            "request": request, "user": user, "empresa": empresa,
+            "user_initials": _initials(empresa["nombre"]),
+            "user_name": empresa["nombre"], "user_role": _role_label(user["rol"]),
+            "rol": user["rol"],
+        },
+    )
+
+
+@router.post("/miperfil", response_class=HTMLResponse)
+async def actualizar_mi_perfil(request: Request):
+    """Guarda los datos de contacto modificados por el cliente."""
+    from fastapi import Form
+    user, empresa = await _get_tenant_or_401(request)
+    form = await request.form()
+    datos = {
+        "nombre": empresa["nombre"],
+        "nif": empresa["nif"],
+        "email_contacto": str(form.get("email_contacto") or "").strip() or None,
+        "telefono": str(form.get("telefono") or "").strip() or None,
+        "movil": str(form.get("movil") or "").strip() or None,
+        "whatsapp": str(form.get("whatsapp") or "").strip() or None,
+        "web": str(form.get("web") or "").strip() or None,
+        "direccion": str(form.get("direccion") or "").strip() or None,
+        "municipio": str(form.get("municipio") or "").strip() or None,
+        "provincia": str(form.get("provincia") or "").strip() or None,
+    }
+    await database.actualizar_empresa(empresa["id"], datos)
+    return RedirectResponse(url="/client/miperfil?ok=guardado", status_code=303)
+
+
 @router.get("/dashboard", response_class=HTMLResponse)
 async def dashboard(request: Request):
     user, empresa = await _get_tenant_or_401(request)
@@ -113,7 +150,64 @@ async def subir_documento(request: Request):
         {"archivo": archivo.filename, "cliente": empresa["nombre"], "tenant_id": empresa["id"]},
         usuario=user["email"],
     )
+    # F1d: feedback visual en el portal del cliente + email de confirmación
+    await database.crear_notificacion(
+        empresa["id"],
+        f"Documento recibido: {archivo.filename}",
+        "Se ha guardado, verificado y clasificado correctamente.",
+        tipo="documento",
+    )
+    destino = (empresa.get("email_contacto") or "").strip()
+    if destino:
+        await PORTAL.enviar_email(
+            empresa["id"], destino,
+            f"Documento recibido - {empresa['nombre']}",
+            f"Hola, {empresa['nombre']}:\n\nHemos recibido y guardado el documento "
+            f"'{archivo.filename}'. Está disponible en tu portal de GESTIA.\n\n— GESTIA",
+            usuario=user["email"],
+        )
     return RedirectResponse(url="/client/documentos?ok=subido", status_code=303)
+
+
+@router.get("/documentos/{archivo_id}/ver")
+async def ver_archivo(request: Request, archivo_id: str):
+    """Muestra el archivo en el navegador (preview) — aislado por tenant."""
+    from fastapi.responses import Response
+    user, empresa = await _get_tenant_or_401(request)
+    a = await database.get_archivo(empresa["id"], archivo_id)
+    if not a:
+        raise HTTPException(status_code=404, detail="Archivo no encontrado")
+    from pathlib import Path as _Path
+    p = _Path(__file__).resolve().parent.parent / a["ruta"]
+    if not p.exists():
+        return HTMLResponse("Archivo no disponible en disco.", status_code=404)
+    contenido = p.read_bytes()
+    mime = {
+        "pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg",
+        "txt": "text/plain; charset=utf-8", "csv": "text/csv; charset=utf-8",
+    }.get(a["tipo"], "application/octet-stream")
+    return Response(content=contenido, media_type=mime)
+
+
+@router.get("/documentos/{archivo_id}/descargar")
+async def descargar_archivo(request: Request, archivo_id: str):
+    """Descarga el archivo original — aislado por tenant."""
+    from fastapi.responses import Response
+    user, empresa = await _get_tenant_or_401(request)
+    a = await database.get_archivo(empresa["id"], archivo_id)
+    if not a:
+        raise HTTPException(status_code=404, detail="Archivo no encontrado")
+    from pathlib import Path as _Path
+    p = _Path(__file__).resolve().parent.parent / a["ruta"]
+    if not p.exists():
+        return HTMLResponse("Archivo no disponible en disco.", status_code=404)
+    import urllib.parse
+    nombre = urllib.parse.quote(a["nombre"])
+    return Response(
+        content=p.read_bytes(),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename*=UTF-8\x27\x27{nombre}'},
+    )
 
 
 @router.get("/facturas", response_class=HTMLResponse)
@@ -157,6 +251,13 @@ async def subir_factura(request: Request):
         empresa["id"], datos, creado_por=user["email"],
         archivo_original=str(form.get("archivo_nombre") or "").strip() or None,
     )
+    # F1d: feedback visual en el portal del cliente
+    await database.crear_notificacion(
+        empresa["id"],
+        f"Factura registrada de {datos.get('emisor') or 'proveedor'}",
+        f"{datos.get('concepto') or 'Registro'} · Total {datos.get('total') or '—'} · pendiente de validación",
+        tipo="factura",
+    )
     return RedirectResponse(url="/client/facturas", status_code=303)
 
 
@@ -172,6 +273,13 @@ async def validar_factura_route(request: Request, factura_id: str):
         if val:
             cambios[campo] = val
     await database.validar_factura(factura_id, empresa["id"], user["email"], cambios=cambios or None)
+    # F1d: feedback de validación en el portal del cliente
+    await database.crear_notificacion(
+        empresa["id"],
+        "Factura validada por ti",
+        "Queda registrada como validada y disponible para tu asesoría.",
+        tipo="factura",
+    )
     return RedirectResponse(url="/client/facturas", status_code=303)
 
 

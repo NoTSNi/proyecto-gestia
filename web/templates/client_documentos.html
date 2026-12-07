@@ -71,9 +71,13 @@
                         <p class="text-sm text-text-tertiary truncate">{{ a.clasificacion }} · {{ a.tipo }} · {{ (a.tamano / 1024)|round(1) }} KB</p>
                     </div>
                 </div>
-                <div class="flex items-center space-x-3 flex-shrink-0">
-                    <span class="px-2 py-1 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill">{{ a.mes }}/{{ a.anio }}</span>
-                    <span class="px-3 py-1 bg-success-500/20 border border-success-500/30 text-success-500 text-xs font-medium rounded-pill">{{ a.estado }}</span>
+                <div class="flex items-center space-x-2 flex-shrink-0">
+                    <span class="px-2 py-1 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill hidden sm:inline">{{ a.mes }}/{{ a.anio }}</span>
+                    <span class="px-2.5 py-1 bg-success-500/20 border border-success-500/30 text-success-500 text-xs font-medium rounded-pill">{{ a.estado }}</span>
+                    {% if a.tipo in ('pdf', 'png', 'jpg', 'txt', 'csv') %}
+                    <a href="/client/documentos/{{ a.id }}/ver" target="_blank" class="px-3 py-1.5 bg-surface-800 border border-border-subtle hover:border-brand-500/40 text-text-secondary hover:text-text-primary text-xs font-medium rounded-lg transition-colors" title="Ver">Ver</a>
+                    {% endif %}
+                    <a href="/client/documentos/{{ a.id }}/descargar" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-medium rounded-lg transition-colors" title="Descargar">Descargar</a>
                 </div>
             </div>
             {% endfor %}

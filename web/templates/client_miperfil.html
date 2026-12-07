@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Mi perfil - GESTIA{% endblock %}
+{% block nav_items %}{% include "partials/_client_nav.html" %}{% endblock %}
+{% block page_title %}Mi perfil{% endblock %}
+{% block header_actions %}<a href="/auth/logout" class="p-2 rounded-lg text-text-tertiary hover:text-text-primary hover:bg-surface-800/50 transition-colors" title="Cerrar sesión"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg></a>{% endblock %}
+
+{% block content %}
+<div class="space-y-6 animate-fade-in">
+    {% if request.query_params.get('ok') == 'guardado' %}
+    <div class="px-4 py-3 bg-success-500/10 border border-success-500/30 rounded-lg text-sm text-success-500">Datos de contacto guardados correctamente.</div>
+    {% endif %}
+
+    <section class="bg-surface-900/50 border border-border-subtle rounded-2xl p-6">
+        <h3 class="font-semibold text-text-primary mb-1">Datos de tu empresa</h3>
+        <p class="text-sm text-text-tertiary mb-4">Mantén tus datos de contacto actualizados para recibir avisos y comunicaciones de tu asesoría.</p>
+        <form method="post" action="/client/miperfil" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">Email de contacto</label>
+                <input name="email_contacto" type="email" value="{{ empresa.email_contacto or '' }}" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">Teléfono (oficina)</label>
+                <input name="telefono" value="{{ empresa.telefono or '' }}" placeholder="912 345 678" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">Móvil</label>
+                <input name="movil" value="{{ empresa.movil or '' }}" placeholder="608 123 456" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">WhatsApp</label>
+                <input name="whatsapp" value="{{ empresa.whatsapp or '' }}" placeholder="+34 608 123 456" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">Web</label>
+                <input name="web" value="{{ empresa.web or '' }}" placeholder="https://tusitio.com" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">Dirección</label>
+                <input name="direccion" value="{{ empresa.direccion or '' }}" placeholder="Calle, número" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">Municipio</label>
+                <input name="municipio" value="{{ empresa.municipio or '' }}" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm text-text-secondary mb-1">Provincia</label>
+                <input name="provincia" value="{{ empresa.provincia or '' }}" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+            </div>
+            <div class="flex items-end">
+                <button type="submit" class="px-5 py-2 bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium rounded-lg transition-colors">Guardar cambios</button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

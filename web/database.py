@@ -459,6 +459,21 @@ async def list_notificaciones(tenant_id: str) -> list[dict]:
         await conn.close()
 
 
+async def crear_notificacion(tenant_id: str, mensaje: str, subtitulo: str | None = None,
+                             tipo: str = "info") -> None:
+    """Crea una notificación visual para un tenant (se muestra en el portal)."""
+    conn = await get_db()
+    try:
+        await conn.execute(
+            """INSERT INTO notificaciones (id, tenant_id, mensaje, subtitulo, tipo, leida, created_at)
+               VALUES (?,?,?,?,?,0,?)""",
+            (_new_id(), tenant_id, mensaje, subtitulo, tipo, _now()),
+        )
+        await conn.commit()
+    finally:
+        await conn.close()
+
+
 async def registrar_comunicacion(tenant_id: str, canal: str, destino: str,
                                  asunto: str, cuerpo: str, estado: str,
                                  externo_id: str | None = None,
@@ -827,6 +842,20 @@ async def list_archivos(tenant_id: str | None = None, anio: str | None = None,
         cur = await conn.execute(sql, params)
         rows = await cur.fetchall()
         return [dict(r) for r in rows]
+    finally:
+        await conn.close()
+
+
+async def get_archivo(tenant_id: str, archivo_id: str) -> dict | None:
+    """Devuelve un archivo del tenant (aislamiento: nunca de otro tenant)."""
+    conn = await get_db()
+    try:
+        cur = await conn.execute(
+            "SELECT * FROM archivos WHERE tenant_id = ? AND id = ?",
+            (tenant_id, archivo_id),
+        )
+        row = await cur.fetchone()
+        return dict(row) if row else None
     finally:
         await conn.close()
 
