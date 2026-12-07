@@ -47,23 +47,31 @@ class LlmClient:
         self.modelo = _modelo_default()
         self.timeout = float(os.getenv("GESTIA_LLM_TIMEOUT", "30"))
         self.max_tokens = int(os.getenv("GESTIA_LLM_MAX_TOKENS", "600"))
-        # Proveedor: Gemini por defecto; OpenRouter si se fuerza o no hay Gemini
-        self.provider = (os.getenv("GESTIA_LLM_PROVIDER") or "").strip() or (
-            "gemini" if self.gemini_key else "openrouter"
-        )
+        # Proveedor: Gemini es SIEMPRE el elegido (usa GEMINI_API_KEY, gratis).
+        # OpenRouter SOLO si se fuerza explicitamente con GESTIA_LLM_PROVIDER=openrouter
+        # (+ OPENROUTER_API_KEY). Nunca por ausencia de Gemini: OpenRouter consume
+        # dinero y su uso es decision del operador. Si no hay ni Gemini ni provider
+        # forzado, quedamos sin LLM (fallback a reglas), nunca gastos accidentales.
+        proveedor_env = (os.getenv("GESTIA_LLM_PROVIDER") or "").strip().lower()
+        if proveedor_env == "openrouter" and self.openrouter_key:
+            self.provider = "openrouter"
+        else:
+            self.provider = "gemini" if self.gemini_key else "ninguno"
 
     @property
     def disponible(self) -> bool:
         if self.provider == "openrouter":
             return bool(self.openrouter_key)
-        return bool(self.gemini_key)
+        if self.provider == "gemini":
+            return bool(self.gemini_key)
+        return False
 
     async def completar(self, system: str, user: str, max_tokens: int | None = None,
                         temperatura: float = 0.2) -> str | None:
         """Devuelve el texto del LLM o None si no hay clave / falla / timeout."""
-        if self.provider == "openrouter" and self.openrouter_key:
+        if self.provider == "openrouter":
             return await self._completar_openrouter(system, user, max_tokens, temperatura)
-        if self.gemini_key:
+        if self.provider == "gemini":
             return await self._completar_gemini(system, user, max_tokens, temperatura)
         return None
 
