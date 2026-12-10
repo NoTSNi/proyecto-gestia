@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from web import database
 from web.security import get_current_user, require_roles
+from web.services.advisory import consultar_gestia
 
 router = APIRouter()
 
@@ -388,3 +389,58 @@ async def mensajes(request: Request):
             "notificaciones": notifs, "rol": user["rol"],
         },
     )
+
+
+
+@router.get("/chat", response_class=HTMLResponse)
+async def chat_page(request: Request):
+    """Chat con GESTIA IA para el cliente."""
+    user, empresa = await _get_tenant_or_401(request)
+    return await request.app.state.render_template(
+        "client_chat.html",
+        {
+            "request": request,
+            "user": user,
+            "empresa": empresa,
+            "user_initials": _initials(empresa["nombre"]),
+            "user_name": empresa["nombre"],
+            "user_role": _role_label(user["rol"]),
+            "rol": user["rol"],
+        },
+    )
+
+
+@router.post("/chat", response_class=HTMLResponse)
+async def chat_ask(request: Request):
+    """Handle a chat message from client and return HTML partial for HTMX."""
+    user, empresa = await _get_tenant_or_401(request)
+    form = await request.form()
+    query_val = (form.get("query") or "")
+    query = str(query_val).strip()
+    tenant_id = empresa["id"]
+
+    if not query:
+        return HTMLResponse(
+            "<p class='text-text-tertiary text-sm'>Escribe una consulta para GESTIA.</p>"
+        )
+
+    result = await consultar_gestia(query, tenant_id=tenant_id, user_id=user["id"])
+
+    response_text = result["response"]
+    success = result["success"]
+
+    return await request.app.state.render_template(
+        "partials/_chat_answer.html",
+        {
+            "request": request,
+            "query": query,
+            "answer": response_text,
+            "success": success,
+            "agent": result["agent"],
+            "routing_confidence": result.get("routing_confidence"),
+            "strategy": result.get("strategy"),
+            "specialists": result.get("specialists_consulted", []),
+            "budget": result.get("budget"),
+        },
+    )
+
