@@ -63,6 +63,21 @@
                 <input name="concepto" placeholder="Servicio de telefonía, materiales..." class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary placeholder-text-quaternary focus:outline-none focus:border-brand-500">
             </div>
             <div>
+                <label class="block text-sm text-text-secondary mb-1">Categoría</label>
+                <select name="categoria" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary focus:outline-none focus:border-brand-500">
+                    <option value="transporte">Transporte</option>
+                    <option value="hosteleria">Hostelería</option>
+                    <option value="oficina">Oficina</option>
+                    <option value="tecnologia">Tecnología</option>
+                    <option value="suministros">Suministros</option>
+                    <option value="marketing">Marketing</option>
+                    <option value="formacion">Formación</option>
+                    <option value="seguros">Seguros</option>
+                    <option value="profesionales">Profesionales</option>
+                    <option value="otros" selected>Otros</option>
+                </select>
+            </div>
+            <div>
                 <label class="block text-sm text-text-secondary mb-1">Base</label>
                 <input name="base" placeholder="100,00" class="w-full px-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-text-primary placeholder-text-quaternary focus:outline-none focus:border-brand-500">
             </div>
@@ -94,6 +109,7 @@
                         <th class="px-6 py-3">Emisor</th>
                         <th class="px-6 py-3">Fecha</th>
                         <th class="px-6 py-3">Concepto</th>
+                        <th class="px-6 py-3">Categoría</th>
                         <th class="px-6 py-3">Base</th>
                         <th class="px-6 py-3">IVA</th>
                         <th class="px-6 py-3">Total</th>
@@ -107,6 +123,20 @@
                         <td class="px-6 py-3"><input name="emisor" value="{{ f.emisor or '' }}" class="w-40 px-2 py-1 bg-surface-800/50 border border-border-subtle rounded text-text-primary text-xs focus:outline-none focus:border-brand-500"></td>
                         <td class="px-6 py-3"><input name="fecha_factura" value="{{ f.fecha_factura or '' }}" class="w-28 px-2 py-1 bg-surface-800/50 border border-border-subtle rounded text-text-primary text-xs focus:outline-none focus:border-brand-500"></td>
                         <td class="px-6 py-3"><input name="concepto" value="{{ f.concepto or '' }}" class="w-48 px-2 py-1 bg-surface-800/50 border border-border-subtle rounded text-text-primary text-xs focus:outline-none focus:border-brand-500"></td>
+                        <td class="px-6 py-3">
+                            <select name="categoria" class="w-28 px-2 py-1 bg-surface-800/50 border border-border-subtle rounded text-text-primary text-xs focus:outline-none focus:border-brand-500">
+                                <option value="transporte" {% if f.categoria == 'transporte' %}selected{% endif %}>Transporte</option>
+                                <option value="hosteleria" {% if f.categoria == 'hosteleria' %}selected{% endif %}>Hostelería</option>
+                                <option value="oficina" {% if f.categoria == 'oficina' %}selected{% endif %}>Oficina</option>
+                                <option value="tecnologia" {% if f.categoria == 'tecnologia' %}selected{% endif %}>Tecnología</option>
+                                <option value="suministros" {% if f.categoria == 'suministros' %}selected{% endif %}>Suministros</option>
+                                <option value="marketing" {% if f.categoria == 'marketing' %}selected{% endif %}>Marketing</option>
+                                <option value="formacion" {% if f.categoria == 'formacion' %}selected{% endif %}>Formación</option>
+                                <option value="seguros" {% if f.categoria == 'seguros' %}selected{% endif %}>Seguros</option>
+                                <option value="profesionales" {% if f.categoria == 'profesionales' %}selected{% endif %}>Profesionales</option>
+                                <option value="otros" {% if f.categoria == 'otros' or not f.categoria %}selected{% endif %}>Otros</option>
+                            </select>
+                        </td>
                         <td class="px-6 py-3"><input name="base" value="{{ f.base or '' }}" class="w-20 px-2 py-1 bg-surface-800/50 border border-border-subtle rounded text-text-primary text-xs focus:outline-none focus:border-brand-500"></td>
                         <td class="px-6 py-3"><input name="iva" value="{{ f.iva or '' }}" class="w-20 px-2 py-1 bg-surface-800/50 border border-border-subtle rounded text-text-primary text-xs focus:outline-none focus:border-brand-500"></td>
                         <td class="px-6 py-3"><input name="total" value="{{ f.total or '' }}" class="w-20 px-2 py-1 bg-surface-800/50 border border-border-subtle rounded text-text-primary text-xs focus:outline-none focus:border-brand-500"></td>
@@ -230,7 +260,14 @@ document.addEventListener('DOMContentLoaded', function() {
     function rellenar(name, valor) {
         if (!valor) return;
         var input = document.querySelector('form[action="/client/facturas/subir"] input[name="' + name + '"]');
-        if (input) input.value = valor;
+        if (input) {
+            input.value = valor;
+        }
+        // También manejar select
+        var select = document.querySelector('form[action="/client/facturas/subir"] select[name="' + name + '"]');
+        if (select) {
+            select.value = valor;
+        }
     }
 });
 </script>

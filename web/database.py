@@ -157,6 +157,7 @@ CREATE TABLE IF NOT EXISTS facturas (
     fecha_factura   TEXT,
     numero          TEXT,
     concepto        TEXT,
+    categoria       TEXT DEFAULT 'otros',
     base            TEXT,
     iva             TEXT,
     total           TEXT,
@@ -347,6 +348,15 @@ async def init_db() -> None:
             cols_int = {row["name"] for row in await cur.fetchall()}
             if "created_ts" not in cols_int:
                 await conn.execute("ALTER TABLE intentos_login ADD COLUMN created_ts REAL")
+        except Exception:
+            pass
+
+        # Migración ligera: columna 'categoria' en facturas (Fase 2.8)
+        try:
+            cur = await conn.execute("PRAGMA table_info(facturas)")
+            cols_fact = {row["name"] for row in await cur.fetchall()}
+            if "categoria" not in cols_fact:
+                await conn.execute("ALTER TABLE facturas ADD COLUMN categoria TEXT DEFAULT 'otros'")
         except Exception:
             pass
 
@@ -1046,15 +1056,15 @@ async def crear_factura(
         await conn.execute(
             """INSERT INTO facturas
             (id, tenant_id, emisor, nif_emisor, fecha_factura, numero, concepto,
-             base, iva, total, tipo, estado, archivo_original, creado_por, created_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+             categoria, base, iva, total, tipo, estado, archivo_original, creado_por, validado_por, validado_en, created_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 fid, tenant_id,
                 datos.get("emisor"), datos.get("nif_emisor"),
                 datos.get("fecha_factura"), datos.get("numero"), datos.get("concepto"),
-                datos.get("base"), datos.get("iva"), datos.get("total"),
-                datos.get("tipo", "recibida"), "pendiente_validacion",
-                archivo_original, creado_por, now,
+                datos.get("categoria") or "otros", datos.get("base"), datos.get("iva"),
+                datos.get("total"), datos.get("tipo", "recibida"), "pendiente_validacion",
+                archivo_original, creado_por, None, None, now,
             ),
         )
         await conn.commit()
@@ -1092,7 +1102,7 @@ async def validar_factura(factura_id: str, tenant_id: str, usuario: str, cambios
             sets, params = [], []
             for campo, valor in cambios.items():
                 if campo in ("emisor", "nif_emisor", "fecha_factura", "numero", "concepto",
-                             "base", "iva", "total"):
+                             "categoria", "base", "iva", "total"):
                     sets.append(f"{campo} = ?")
                     params.append(valor)
             if sets:

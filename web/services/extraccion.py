@@ -49,6 +49,9 @@ def _campos_desde_texto(texto: str) -> dict:
                 partes = linea.split(":", 1)
                 if len(partes) == 2:
                     datos[campo] = partes[1].strip()
+    if datos.get("categoria"):
+        cat = datos["categoria"].strip().lower()
+        datos["categoria"] = next((c for c in CATEGORIAS if c in cat), "otros")
     return datos
 
 
@@ -58,7 +61,7 @@ async def extraer_factura_imagen(llm, contenido: bytes, mime: str) -> dict:
         "Esta es una FACTURA. Extrae sus datos y responde SOLO con un JSON con "
         'estas claves: "emisor", "nif_emisor", "fecha_factura" (YYYY-MM-DD), '
         '"numero", "concepto", "base" (importe sin IVA), "iva" (importe del IVA), '
-        '"total" (base+IVA). Si un dato no existe, usa "". No añadas texto fuera del JSON.'
+        '"total" (base+IVA), "categoria" (una de: transporte, hosteleria, oficina, tecnologia, suministros, marketing, formacion, seguros, profesionales u otros). Si un dato no existe, usa "". No añadas texto fuera del JSON.'
     )
     texto = await llm.ver_imagen(
         "Eres un extractor de datos de facturas español.",
@@ -82,7 +85,7 @@ async def extraer_factura_pdf(llm, contenido: bytes) -> dict:
     system = (
         "Eres un extractor de datos de facturas español. Del texto proporcionado, "
         'responde SOLO con JSON: {"emisor","nif_emisor","fecha_factura"(YYYY-MM-DD),'
-        '"numero","concepto","base","iva","total"}. Usa "" si falta. Sin texto extra.'
+        '"numero","concepto","base","iva","total","categoria" (una de: transporte, hosteleria, oficina, tecnologia, suministros, marketing, formacion, seguros, profesionales u otros)}. Usa "" si falta. Sin texto extra.'
     )
     texto_abreviado = texto[:8000]
     resp = await llm.completar(system, f"TEXTO DE LA FACTURA:\n{texto_abreviado}",
