@@ -11,7 +11,7 @@ recibe tenant_id explicitamente (isolacion a nivel de aplicacion).
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -202,6 +202,20 @@ CREATE TABLE IF NOT EXISTS archivos (
 
 CREATE VIRTUAL TABLE IF NOT EXISTS archivos_fts_v2 USING fts5(
     nombre, texto, archivo_id UNINDEXED, tokenize='porter unicode61'
+);
+
+CREATE TABLE IF NOT EXISTS dispositivos_confiados (
+    id          TEXT PRIMARY KEY,
+    usuario_id  TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    user_agent  TEXT,
+    ip          TEXT,
+    creado_en   TEXT NOT NULL,
+    expira_en   TEXT NOT NULL,
+    ultimo_uso  TEXT,
+    revocado    INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+    UNIQUE (usuario_id, fingerprint)
 );
 """
 
@@ -1002,6 +1016,104 @@ async def desactivar_tfa(usuario_id: str) -> None:
             """UPDATE usuarios SET tfa_activado = 0, recovery_codes = '[]', updated_at = ?
             WHERE id = ?""",
             (_now(), usuario_id),
+        )
+        await conn.commit()
+    finally:
+        await conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Dispositivos confiados (recordar 30 días para saltar 2FA)
+# ---------------------------------------------------------------------------
+
+async def crear_dispositivo_confiado(usuario_id: str, fingerprint: str,
+                                     user_agent: str | None, ip: str | None,
+                                     dias: int = 30) -> dict:
+    from datetime import timedelta
+    now = _now()
+    expira = (datetime.fromisoformat(now) + timedelta(days=dias)).isoformat()
+    conn = await get_db()
+    try:
+        await conn.execute(
+            """INSERT INTO dispositivos_confiados
+               (id, usuario_id, fingerprint, user_agent, ip, creado_en, expira_en, ultimo_uso, revocado)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+               ON CONFLICT (usuario_id, fingerprint) DO UPDATE SET
+                   expira_en = excluded.expira_en,
+                   ultimo_uso = excluded.ultimo_uso,
+                   user_agent = excluded.user_agent,
+                   ip = excluded.ip,
+                   revocado = 0""",
+            (uuid4().hex, usuario_id, fingerprint, (user_agent or "")[:300],
+             ip, now, expira, now),
+        )
+        await conn.commit()
+    finally:
+        await conn.close()
+    return {"id": uuid4().hex, "expira_en": expira}
+
+
+async def verificar_dispositivo_confiado(usuario_id: str, fingerprint: str) -> dict | None:
+    conn = await get_db()
+    try:
+        cur = await conn.execute(
+            """SELECT id, expira_en FROM dispositivos_confiados
+               WHERE usuario_id = ? AND fingerprint = ? AND revocado = 0""",
+            (usuario_id, fingerprint),
+        )
+        row = await cur.fetchone()
+        if not row:
+            return None
+        expira_en = row["expira_en"]
+        # ¿expirado?
+        try:
+            if datetime.fromisoformat(expira_en) < datetime.now(timezone.utc):
+                await conn.execute("DELETE FROM dispositivos_confiados WHERE id = ?", (row["id"],))
+                await conn.commit()
+                return None
+        except Exception:
+            return None
+        await conn.execute(
+            "UPDATE dispositivos_confiados SET ultimo_uso = ? WHERE id = ?",
+            (_now(), row["id"]),
+        )
+        await conn.commit()
+        return {"id": row["id"], "expira_en": expira_en}
+    finally:
+        await conn.close()
+
+
+async def listar_dispositivos(usuario_id: str) -> list[dict]:
+    conn = await get_db()
+    try:
+        cur = await conn.execute(
+            """SELECT id, user_agent, ip, creado_en, expira_en, ultimo_uso, revocado
+               FROM dispositivos_confiados WHERE usuario_id = ? ORDER BY creado_en DESC""",
+            (usuario_id,),
+        )
+        return [dict(r) for r in await cur.fetchall()]
+    finally:
+        await conn.close()
+
+
+async def revocar_dispositivo(usuario_id: str, dispositivo_id: str) -> None:
+    conn = await get_db()
+    try:
+        await conn.execute(
+            "UPDATE dispositivos_confiados SET revocado = 1 WHERE id = ? AND usuario_id = ?",
+            (dispositivo_id, usuario_id),
+        )
+        await conn.commit()
+    finally:
+        await conn.close()
+
+
+async def revocar_todos_dispositivos(usuario_id: str) -> None:
+    conn = await get_db()
+    try:
+        await conn.execute(
+            "UPDATE dispositivos_confiados SET revocado = 1 WHERE usuario_id = ?",
+            (usuario_id,),
         )
         await conn.commit()
     finally:

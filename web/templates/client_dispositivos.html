@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Dispositivos - GESTIA{% endblock %}
+{% block nav_items %}{% include "partials/_client_nav.html" %}{% endblock %}
+{% block page_title %}Dispositivos{% endblock %}
+{% block header_actions %}<a href="/auth/logout" class="p-2 rounded-lg text-text-tertiary hover:text-text-primary hover:bg-surface-800/50 transition-colors" title="Cerrar sesión"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg></a>{% endblock %}
+
+{% block content %}
+<div class="space-y-6 animate-fade-in">
+    <div class="bg-surface-900/50 border border-border-subtle rounded-2xl p-6 lg:p-8">
+        <h2 class="text-2xl font-semibold tracking-tight text-text-primary">Dispositivos confiados</h2>
+        <p class="text-sm text-text-tertiary mt-1">Dispositivos en los que has marcado "recordar por 30 días". En ellos no se pide 2FA hasta que caduquen o los revocates.</p>
+    </div>
+
+    {% if ok == 'revocado' %}
+    <div class="px-4 py-3 bg-success-500/10 border border-success-500/30 rounded-lg text-sm text-success-500">
+        ✅ Dispositivo revocado. El próximo login en él pedirá 2FA de nuevo.
+    </div>
+    {% endif %}
+
+    <div class="bg-surface-900/50 border border-border-subtle rounded-2xl overflow-hidden">
+        {% if dispositivos %}
+        <table class="w-full">
+            <thead class="bg-surface-800/50 border-b border-border-subtle">
+                <tr class="text-left text-xs uppercase tracking-wider text-text-quaternary">
+                    <th class="px-5 py-3 font-medium">Dispositivo</th>
+                    <th class="px-5 py-3 font-medium">IP</th>
+                    <th class="px-5 py-3 font-medium">Creado</th>
+                    <th class="px-5 py-3 font-medium">Expira</th>
+                    <th class="px-5 py-3"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle">
+                {% for d in dispositivos %}
+                <tr class="hover:bg-surface-800/30 transition-colors">
+                    <td class="px-5 py-3">
+                        <div class="text-sm text-text-primary font-medium">
+                            {% if d.revocado %}<span class="text-danger-400">Revocado</span>{% else %}<span class="text-success-500">Activo</span>{% endif %}
+                        </div>
+                        <div class="text-xs text-text-tertiary break-all">{{ d.user_agent or 'Desconocido' }}</div>
+                    </td>
+                    <td class="px-5 py-3 text-sm text-text-tertiary">{{ d.ip or '—' }}</td>
+                    <td class="px-5 py-3 text-sm text-text-tertiary">{{ d.creado_en[:10] }}</td>
+                    <td class="px-5 py-3 text-sm text-text-tertiary">{{ d.expira_en[:10] }}</td>
+                    <td class="px-5 py-3">
+                        {% if not d.revocado %}
+                        <form method="post" action="/client/dispositivos/revocar"
+                              onsubmit="return confirm('¿Revocar este dispositivo? Pedirá 2FA de nuevo.');">
+                            <input type="hidden" name="id" value="{{ d.id }}">
+                            <button type="submit" class="px-3 py-1.5 bg-danger-500/20 border border-danger-500/30 text-danger-400 text-xs font-medium rounded hover:bg-danger-500/30 transition-colors">
+                                Revocar
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="px-6 py-12 text-center">
+            <p class="text-sm text-text-tertiary">No tienes dispositivos confiados.</p>
+            <p class="text-xs text-text-quaternary mt-1">Marca "Recordar este dispositivo por 30 días" al hacer 2FA para no volver a introducir el código.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

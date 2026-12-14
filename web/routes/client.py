@@ -77,6 +77,33 @@ async def actualizar_mi_perfil(request: Request):
     return RedirectResponse(url="/client/miperfil?ok=guardado", status_code=303)
 
 
+@router.get("/dispositivos", response_class=HTMLResponse)
+async def mis_dispositivos(request: Request):
+    """Lista de dispositivos confiados del usuario + revocación individual."""
+    user, empresa = await _get_tenant_or_401(request)
+    dispositivos = await database.listar_dispositivos(user["id"])
+    return await request.app.state.render_template(
+        "client_dispositivos.html",
+        {
+            "request": request, "user": user, "empresa": empresa,
+            "user_initials": _initials(empresa["nombre"]),
+            "user_name": empresa["nombre"], "user_role": _role_label(user["rol"]),
+            "dispositivos": dispositivos, "rol": user["rol"],
+        },
+    )
+
+
+@router.post("/dispositivos/revocar")
+async def revocar_dispositivo(request: Request):
+    from fastapi import Form
+    user, empresa = await _get_tenant_or_401(request)
+    form = await request.form()
+    disp_id = str(form.get("id") or "").strip()
+    if disp_id:
+        await database.revocar_dispositivo(user["id"], disp_id)
+    return RedirectResponse(url="/client/dispositivos?ok=revocado", status_code=303)
+
+
 @router.get("/dashboard", response_class=HTMLResponse)
 async def dashboard(request: Request):
     user, empresa = await _get_tenant_or_401(request)

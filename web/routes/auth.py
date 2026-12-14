@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from urllib.parse import quote
 
@@ -17,6 +18,17 @@ router = APIRouter()
 
 # Cookie temporal que confirma que las credenciales ya se validaron (paso 1 de 2FA)
 PENDING_COOKIE = "gestia_pending"
+# Cookie de dispositivo confiado (30 días para saltar 2FA)
+TRUST_COOKIE = "gestia_trusted"
+
+
+def _fingerprint(request: Request) -> str:
+    """Huella estable del dispositivo: UA + header Accept-Language + (sin IP por inestabilidad).
+    No pretende ser único a nivel global; sólo identifica el navegador del usuario."""
+    ua = request.headers.get("user-agent", "")
+    lang = request.headers.get("accept-language", "")
+    base = f"{ua}|{lang}"
+    return hashlib.sha256(base.encode("utf-8")).hexdigest()[:40]
 
 
 def _es_asesor(rol: str) -> bool:
@@ -83,9 +95,25 @@ async def login_post(
     if not user:
         return await _render_login(request, "Credenciales incorrectas.")
 
-    # --- 2) ¿2FA activado? -> paso 2 ---
+    # --- 2) ¿2FA activado? -> paso 2 (a menos que el dispositivo esté confiado) ---
     if user.get("tfa_activado"):
-        # Guardar estado pendiente en cookie firmada (sin credenciales en claro)
+        fingerprint = _fingerprint(request)
+        # Verificar si el dispositivo ya está confiado (cookie + BD)
+        trust_cookie = request.cookies.get(TRUST_COOKIE)
+        dispositivo = await database.verificar_dispositivo_confiado(user["id"], fingerprint)
+        if trust_cookie == fingerprint and dispositivo:
+            # Dispositivo confiado → login directo (sin 2FA)
+            await database.auditar_seguridad(
+                "login_dispositivo_confiado",
+                f"2FA omitido por dispositivo confiado para {email_norm}",
+                tenant_id=user.get("tenant_id"), usuario=email_norm, ip=ip,
+            )
+            token = create_access_token(user)
+            redirect_url = "/advisor/dashboard" if _es_asesor(user["rol"]) else "/client/dashboard"
+            response = RedirectResponse(url=redirect_url, status_code=303)
+            response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax",
+                                max_age=60 * 60 * 8, path="/")
+            return response
         await database.auditar_seguridad(
             "login_2fa_pendiente", f"2FA requerido para {email_norm}",
             tenant_id=user.get("tenant_id"), usuario=email_norm, ip=ip,
@@ -125,6 +153,7 @@ async def tfa_verify(
     request: Request,
     u: str = Form(...),
     codigo: str = Form(...),
+    remember: str | None = Form(None),
 ):
     pending_id = request.cookies.get(PENDING_COOKIE)
     user = await database.get_usuario_by_email(u.strip().lower())
@@ -158,6 +187,19 @@ async def tfa_verify(
     response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax",
                         max_age=60 * 60 * 8, path="/")
     response.delete_cookie(PENDING_COOKIE, path="/")
+    # Si pide "recordar dispositivo": marcar como confiado durante 30 días
+    if remember:
+        fingerprint = _fingerprint(request)
+        await database.crear_dispositivo_confiado(
+            user["id"], fingerprint,
+            request.headers.get("user-agent"), _ip(request), dias=30,
+        )
+        response.set_cookie(TRUST_COOKIE, fingerprint, httponly=True, samesite="lax",
+                            max_age=30 * 24 * 60 * 60, path="/")
+        await database.auditar_seguridad(
+            "dispositivo_confiado", f"Dispositivo marcado como confiado (30 días) para {u}",
+            tenant_id=user.get("tenant_id"), usuario=u, ip=_ip(request),
+        )
     return response
 
 
@@ -166,6 +208,7 @@ async def logout():
     response = RedirectResponse(url="/auth/login", status_code=303)
     response.delete_cookie(COOKIE_NAME, path="/")
     response.delete_cookie(PENDING_COOKIE, path="/")
+    # NO se borra TRUST_COOKIE: el dispositivo sigue confiado 30 días aunque cierre sesión
     return response
 
 

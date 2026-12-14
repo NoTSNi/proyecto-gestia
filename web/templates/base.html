@@ -186,6 +186,7 @@
     </main>
     
     {% block scripts %}
+    <script src="/static/js/password-toggle.js"></script>
     <script>
         document.body.addEventListener('htmx:configRequest', (evt) => { evt.detail.headers['X-Requested-With'] = 'XMLHttpRequest'; });
         document.body.addEventListener('htmx:afterSwap', (evt) => {
