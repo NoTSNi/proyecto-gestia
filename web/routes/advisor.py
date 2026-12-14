@@ -36,6 +36,27 @@ async def dashboard(request: Request):
     # Fase F: alertas proactivas de beneficios fiscales por empresa
     from web.services.beneficios import detectar_beneficios_todas
     alertas = await detectar_beneficios_todas(empresas)
+
+    # KPIs globales
+    total_docs = 0
+    total_facturas = 0
+    total_facturas_pend = 0
+    total_eventos = 0
+    total_eventos_prox = 0
+    total_alertas = 0
+    for emp in empresas:
+        emp_id = emp["id"]
+        docs = await database.list_documentos(emp_id)
+        total_docs += len(docs)
+        facturas = await database.list_facturas(emp_id)
+        total_facturas += len(facturas)
+        total_facturas_pend += sum(1 for f in facturas if (f.get("estado") or "").lower() in ("pendiente", "en_preparacion", "en_revision", "tramitacion", "pendiente_validacion"))
+        eventos = await database.list_eventos(emp_id)
+        total_eventos += len(eventos)
+        total_eventos_prox += sum(1 for e in eventos if (e.get("estado") or "").lower() in ("pendiente", "en_preparacion", "en_revision", "tramitacion"))
+        alertas_e = await database.list_notificaciones(emp_id)
+        total_alertas += len(alertas_e)
+
     return await request.app.state.render_template(
         "advisor_dashboard.html",
         {
@@ -44,6 +65,12 @@ async def dashboard(request: Request):
             "user_name": user["full_name"], "user_role": _role_label(user["rol"]),
             "empresas": empresas, "usuarios": usuarios, "rol": user["rol"],
             "alertas_beneficios": alertas,
+            "kpi_total_docs": total_docs,
+            "kpi_total_facturas": total_facturas,
+            "kpi_facturas_pend": total_facturas_pend,
+            "kpi_eventos": total_eventos,
+            "kpi_eventos_prox": total_eventos_prox,
+            "kpi_alertas": total_alertas,
             "onboarding": True,
         },
     )
@@ -113,6 +140,50 @@ async def crear_cliente(
         usuario=request.cookies.get("gestia_token") or "asesor",
     )
     return RedirectResponse(url="/advisor/clientes", status_code=303)
+
+
+@router.get("/clientes/{tenant_id}", response_class=HTMLResponse)
+async def ficha_empresa(request: Request, tenant_id: str):
+    """Ficha completa de una empresa: datos, documentos, impuestos, nóminas, facturas/cuentas y plazos."""
+    user = await get_current_user(request)
+    empresa = await database.get_empresa(tenant_id)
+    if not empresa:
+        return RedirectResponse(url="/advisor/clientes", status_code=303)
+
+    docs = await database.list_documentos(tenant_id)
+    impuestos = [d for d in docs if (d.get("tipo") or "").startswith("modelo_")]
+    nominas = [d for d in docs if d.get("tipo") in ("nomina", "tc1_tc2", "contrato_laboral")]
+    otros_docs = [d for d in docs if d not in impuestos and d not in nominas]
+    facturas = await database.list_facturas(tenant_id)
+    eventos = await database.list_eventos(tenant_id)
+    alertas = await database.list_notificaciones(tenant_id)
+
+    # Estado por tipo (presentado vs pendiente) para impuestos
+    def _resumen(lista):
+        total = len(lista)
+        pendientes = sum(1 for x in lista if (x.get("estado") or "").lower() in
+                         ("pendiente", "en_preparacion", "en_revision", "tramitacion"))
+        return {"total": total, "pendientes": pendientes, "resueltos": total - pendientes}
+
+    res_impuestos = _resumen(impuestos)
+    res_nominas = _resumen(nominas)
+    res_facturas = _resumen(facturas)
+    res_eventos = _resumen(eventos)
+
+    return await request.app.state.render_template(
+        "advisor_ficha_empresa.html",
+        {
+            "request": request, "user": user,
+            "user_initials": _initials(user["full_name"]),
+            "user_name": user["full_name"], "user_role": _role_label(user["rol"]),
+            "empresa": empresa,
+            "docs": docs, "impuestos": impuestos, "nominas": nominas, "otros_docs": otros_docs,
+            "facturas": facturas, "eventos": eventos, "alertas": alertas,
+            "res_impuestos": res_impuestos, "res_nominas": res_nominas,
+            "res_facturas": res_facturas, "res_eventos": res_eventos,
+            "rol": user["rol"],
+        },
+    )
 
 
 @router.get("/clientes/{tenant_id}/editar", response_class=HTMLResponse)

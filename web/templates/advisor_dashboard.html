@@ -6,14 +6,12 @@
 
 {% block content %}
 <div class="space-y-6 animate-fade-in">
-    <!-- Welcome -->
     <div class="bg-surface-900/50 border border-border-subtle rounded-2xl p-6 lg:p-8 animate-slide-in">
         <p class="text-xs font-medium text-brand-400 tracking-widest uppercase mb-1">Panel de control</p>
         <h2 class="text-3xl font-semibold tracking-tight text-text-primary">Bienvenido, {{ user.full_name }}</h2>
         <p class="text-text-tertiary mt-1 text-sm">Gestiona todas tus empresas clientes (tenants) en un solo lugar.</p>
     </div>
 
-    <!-- KPIs -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-6">
             <p class="text-xs font-medium text-text-quaternary tracking-wider uppercase mb-2">Empresas</p>
@@ -37,7 +35,29 @@
         </article>
     </div>
 
-    <!-- Alertas de beneficios fiscales (Fase F) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-6">
+            <p class="text-xs font-medium text-text-quaternary tracking-wider uppercase mb-2">Documentos</p>
+            <p class="text-3xl font-semibold tracking-tight text-text-primary">{{ kpi_total_docs }}</p>
+            <p class="text-xs text-text-tertiary mt-1">Total en expedientes</p>
+        </article>
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-6">
+            <p class="text-xs font-medium text-text-quaternary tracking-wider uppercase mb-2">Facturas</p>
+            <p class="text-3xl font-semibold tracking-tight text-text-primary">{{ kpi_total_facturas }}</p>
+            <p class="text-xs text-warning-500">{{ kpi_facturas_pend }} pendientes</p>
+        </article>
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-6">
+            <p class="text-xs font-medium text-text-quaternary tracking-wider uppercase mb-2">Plazos</p>
+            <p class="text-3xl font-semibold tracking-tight text-text-primary">{{ kpi_eventos }}</p>
+            <p class="text-xs text-warning-500">{{ kpi_eventos_prox }} próximos</p>
+        </article>
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-6">
+            <p class="text-xs font-medium text-text-quaternary tracking-wider uppercase mb-2">Alertas</p>
+            <p class="text-3xl font-semibold tracking-tight text-text-primary">{{ kpi_alertas }}</p>
+            <p class="text-xs text-text-tertiary mt-1">Avisos en empresas</p>
+        </article>
+    </div>
+
     {% if alertas_beneficios %}
     <section class="bg-surface-900/50 border border-brand-500/30 rounded-xl overflow-hidden">
         <header class="px-6 py-4 border-b border-border-subtle bg-brand-600/10">
@@ -62,7 +82,6 @@
     </section>
     {% endif %}
 
-    <!-- Empresas recientes -->
     <section class="bg-surface-900/50 border border-border-subtle rounded-xl overflow-hidden">
         <header class="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
             <h3 class="font-semibold text-text-primary">Empresas clientes</h3>

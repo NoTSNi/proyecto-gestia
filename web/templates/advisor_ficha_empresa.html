@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}{{ empresa.nombre }} - GESTIA{% endblock %}
+{% block nav_items %}{% include "partials/_advisor_nav.html" %}{% endblock %}
+{% block page_title %}Ficha de empresa{% endblock %}
+{% block header_actions %}
+<a href="/advisor/clientes/{{ empresa.id }}/editar" class="px-4 py-2 bg-surface-800 hover:bg-surface-700 text-text-primary text-sm font-medium rounded-lg transition-colors border border-border-subtle">Editar</a>
+<a href="/auth/logout" class="p-2 rounded-lg text-text-tertiary hover:text-text-primary hover:bg-surface-800/50 transition-colors" title="Cerrar sesión"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg></a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6 animate-fade-in">
+    <!-- Cabecera empresa -->
+    <div class="bg-surface-900/50 border border-border-subtle rounded-2xl p-6 lg:p-8">
+        <div class="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+                <p class="text-xs font-medium text-brand-400 tracking-widest uppercase mb-1">Empresa</p>
+                <h2 class="text-3xl font-semibold tracking-tight text-text-primary">{{ empresa.nombre }}</h2>
+                <p class="text-text-tertiary mt-1">CIF {{ empresa.nif }} · {{ empresa.municipio or 'Sin municipio' }}</p>
+            </div>
+            <span class="px-3 py-1 bg-success-500/20 border border-success-500/30 text-success-500 text-xs font-medium rounded-pill capitalize">{{ empresa.estado }}</span>
+        </div>
+    </div>
+
+    <!-- Resumen KPIs -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-5">
+            <p class="text-xs font-medium text-text-quaternary uppercase mb-1">Impuestos</p>
+            <p class="text-2xl font-semibold text-text-primary">{{ res_impuestos.total }}</p>
+            <p class="text-xs text-warning-500">{{ res_impuestos.pendientes }} pendientes</p>
+        </article>
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-5">
+            <p class="text-xs font-medium text-text-quaternary uppercase mb-1">Nóminas / SS</p>
+            <p class="text-2xl font-semibold text-text-primary">{{ res_nominas.total }}</p>
+            <p class="text-xs text-warning-500">{{ res_nominas.pendientes }} pendientes</p>
+        </article>
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-5">
+            <p class="text-xs font-medium text-text-quaternary uppercase mb-1">Facturas</p>
+            <p class="text-2xl font-semibold text-text-primary">{{ res_facturas.total }}</p>
+            <p class="text-xs text-warning-500">{{ res_facturas.pendientes }} por validar</p>
+        </article>
+        <article class="bg-surface-900/50 border border-border-subtle rounded-xl p-5">
+            <p class="text-xs font-medium text-text-quaternary uppercase mb-1">Plazos</p>
+            <p class="text-2xl font-semibold text-text-primary">{{ res_eventos.total }}</p>
+            <p class="text-xs text-text-tertiary">{{ res_eventos.pendientes }} próximos</p>
+        </article>
+    </div>
+
+    <!-- Pesta\xf1as -->
+    <div class="border-b border-border-subtle flex gap-1 overflow-x-auto">
+        <button data-tab="datos" class="tab-active px-4 py-2.5 text-sm font-medium rounded-t-lg transition-colors">Datos</button>
+        <button data-tab="impuestos" class="px-4 py-2.5 text-sm font-medium text-text-tertiary hover:text-text-primary rounded-t-lg transition-colors">Impuestos</button>
+        <button data-tab="nominas" class="px-4 py-2.5 text-sm font-medium text-text-tertiary hover:text-text-primary rounded-t-lg transition-colors">Nóminas / SS</button>
+        <button data-tab="facturas" class="px-4 py-2.5 text-sm font-medium text-text-tertiary hover:text-text-primary rounded-t-lg transition-colors">Facturas / Cuentas</button>
+        <button data-tab="plazos" class="px-4 py-2.5 text-sm font-medium text-text-tertiary hover:text-text-primary rounded-t-lg transition-colors">Plazos / Alertas</button>
+    </div>
+
+    <!-- Panel DATOS -->
+    <section data-panel="datos" class="panel bg-surface-900/50 border border-border-subtle rounded-xl p-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">Nombre</p>
+                <p class="font-medium text-text-primary">{{ empresa.nombre }}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">Nombre comercial</p>
+                <p class="font-medium text-text-primary">{{ empresa.nombre_comercial or '—' }}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">CIF / NIF</p>
+                <p class="font-medium text-text-primary">{{ empresa.nif }}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">R\xe9gimen IVA</p>
+                <p class="font-medium text-text-primary capitalize">{{ empresa.regimen_iva }} · {{ empresa.periodicidad_iva }}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">CNAE</p>
+                <p class="font-medium text-text-primary">{{ empresa.cnae or '—' }}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">Dirección</p>
+                <p class="font-medium text-text-primary">{{ empresa.direccion or '—' }}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">Municipio / Provincia</p>
+                <p class="font-medium text-text-primary">{{ empresa.municipio or '—' }}{% if empresa.provincia %}, {{ empresa.provincia }}{% endif %}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">Contacto</p>
+                <p class="font-medium text-text-primary">{{ empresa.email_contacto or empresa.telefono or empresa.movil or '—' }}</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Panel IMPUESTOS -->
+    <section data-panel="impuestos" class="panel hidden bg-surface-900/50 border border-border-subtle rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="text-left text-xs text-text-quaternary uppercase border-b border-border-subtle">
+                    <tr><th class="px-5 py-3">Modelo</th><th class="px-5 py-3">Monto</th><th class="px-5 py-3">Estado</th></tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                    {% for d in impuestos %}
+                    <tr class="hover:bg-surface-800/30">
+                        <td class="px-5 py-3 font-medium text-text-primary">{{ d.nombre }}</td>
+                        <td class="px-5 py-3 text-text-secondary">{{ d.monto or '—' }}</td>
+                        <td class="px-5 py-3"><span class="px-2 py-1 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill">{{ d.estado }}</span></td>
+                    </tr>
+                    {% else %}<tr><td colspan="3" class="px-5 py-8 text-text-tertiary text-center">Sin declaraciones de impuestos.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Panel NÓMINAS -->
+    <section data-panel="nominas" class="panel hidden bg-surface-900/50 border border-border-subtle rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="text-left text-xs text-text-quaternary uppercase border-b border-border-subtle">
+                    <tr><th class="px-5 py-3">Documento</th><th class="px-5 py-3">Tipo</th><th class="px-5 py-3">Monto</th><th class="px-5 py-3">Estado</th></tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                    {% for d in nominas %}
+                    <tr class="hover:bg-surface-800/30">
+                        <td class="px-5 py-3 font-medium text-text-primary">{{ d.nombre }}</td>
+                        <td class="px-5 py-3 text-text-tertiary">{{ d.tipo }}</td>
+                        <td class="px-5 py-3 text-text-secondary">{{ d.monto or '—' }}</td>
+                        <td class="px-5 py-3"><span class="px-2 py-1 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill">{{ d.estado }}</span></td>
+                    </tr>
+                    {% else %}<tr><td colspan="4" class="px-5 py-8 text-text-tertiary text-center">Sin nóminas ni contratos.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Panel FACTURAS / CUENTAS -->
+    <section data-panel="facturas" class="panel hidden bg-surface-900/50 border border-border-subtle rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="text-left text-xs text-text-quaternary uppercase border-b border-border-subtle">
+                    <tr><th class="px-5 py-3">Emisor</th><th class="px-5 py-3">Concepto</th><th class="px-5 py-3">Total</th><th class="px-5 py-3">Estado</th></tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                    {% for f in facturas %}
+                    <tr class="hover:bg-surface-800/30">
+                        <td class="px-5 py-3 font-medium text-text-primary">{{ f.emisor or f.numero or '—' }}</td>
+                        <td class="px-5 py-3 text-text-secondary">{{ f.concepto or '—' }}</td>
+                        <td class="px-5 py-3 text-text-secondary">{{ f.total or '—' }}</td>
+                        <td class="px-5 py-3"><span class="px-2 py-1 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill">{{ f.estado }}</span></td>
+                    </tr>
+                    {% else %}<tr><td colspan="4" class="px-5 py-8 text-text-tertiary text-center">Sin facturas registradas. Las cuentas no tienen asientos a\xfan.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Panel PLAZOS / ALERTAS -->
+    <section data-panel="plazos" class="panel hidden bg-surface-900/50 border border-border-subtle rounded-xl p-6 space-y-6">
+        <div>
+            <h3 class="font-semibold text-text-primary mb-3">Plazos / Calendario</h3>
+            <div class="divide-y divide-border-subtle">
+                {% for e in eventos %}
+                <div class="flex items-center justify-between py-2">
+                    <p class="text-sm text-text-primary">{{ e.titulo or e.descripcion or e.tipo }}</p>
+                    <span class="text-xs text-text-tertiary">{{ e.fecha }}</span>
+                </div>
+                {% else %}<p class="text-sm text-text-tertiary py-2">Sin plazos programados.</p>{% endfor %}
+            </div>
+        </div>
+        <div>
+            <h3 class="font-semibold text-text-primary mb-3">Alertas</h3>
+            <div class="divide-y divide-border-subtle">
+                {% for a in alertas %}
+                <p class="text-sm text-text-secondary py-2">{{ a.mensaje or a.texto }}</p>
+                {% else %}<p class="text-sm text-text-tertiary py-2">Sin alertas.</p>{% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+(function () {
+    const tabs = document.querySelectorAll('[data-tab]');
+    const panels = document.querySelectorAll('[data-panel]');
+    tabs.forEach(t => {
+        t.addEventListener('click', () => {
+            const id = t.dataset.tab;
+            tabs.forEach(x => {
+                const active = x === t;
+                x.classList.toggle('bg-surface-800', active);
+                x.classList.toggle('text-text-primary', active);
+                x.classList.toggle('text-text-tertiary', !active);
+            });
+            panels.forEach(p => p.classList.toggle('hidden', p.dataset.panel !== id));
+        });
+    });
+    // activar pestaña "Datos" por defecto
+    if (tabs.length) tabs[0].click();
+})();
+</script>
+{% endblock %}

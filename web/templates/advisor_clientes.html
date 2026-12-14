@@ -112,6 +112,7 @@
                         </td>
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-2">
+                                <a href="/advisor/clientes/{{ e.id }}" class="px-3 py-1.5 bg-brand-600/20 border border-brand-600/30 text-brand-400 text-xs font-medium rounded-lg hover:bg-brand-600/30 transition-colors">Ver ficha</a>
                                 <a href="/advisor/clientes/{{ e.id }}/editar" class="px-3 py-1.5 bg-surface-800 border border-border-subtle hover:border-brand-500/40 text-text-secondary hover:text-text-primary text-xs font-medium rounded-lg transition-colors">Editar</a>
                                 {% if e.estado == 'baja' %}
                                 <form method="post" action="/advisor/clientes/{{ e.id }}/reactivar" class="inline">
