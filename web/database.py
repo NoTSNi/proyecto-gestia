@@ -471,6 +471,16 @@ async def list_documentos(tenant_id: str) -> list[dict]:
         await conn.close()
 
 
+async def get_documento(doc_id: str) -> dict | None:
+    conn = await get_db()
+    try:
+        cur = await conn.execute("SELECT * FROM documentos WHERE id = ?", (doc_id,))
+        row = await cur.fetchone()
+        return dict(row) if row else None
+    finally:
+        await conn.close()
+
+
 async def list_notificaciones(tenant_id: str) -> list[dict]:
     conn = await get_db()
     try:

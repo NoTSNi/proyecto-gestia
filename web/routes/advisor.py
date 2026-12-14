@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from web import database
@@ -254,17 +254,64 @@ async def tareas(request: Request):
 async def documentos(request: Request):
     user = await get_current_user(request)
     empresas = await database.list_empresas()
-    docs_todas = []
+    # Ordenar empresas alfabéticamente por nombre
+    empresas.sort(key=lambda e: (e.get("nombre") or "").lower())
+    # Docs por empresa, con nombre+CIF de la empresa
+    docs_por_empresa = {}
     for emp in empresas:
-        for d in await database.list_documentos(emp["id"]):
-            docs_todas.append({**d, "empresa_nombre": emp["nombre"]})
+        docs = await database.list_documentos(emp["id"])
+        docs_por_empresa[emp["id"]] = [
+            {**d, "empresa_nombre": emp["nombre"]} for d in docs
+        ]
+    total_docs = sum(len(v) for v in docs_por_empresa.values())
     return await request.app.state.render_template(
         "advisor_documentos.html",
         {
             "request": request, "user": user,
             "user_initials": _initials(user["full_name"]),
             "user_name": user["full_name"], "user_role": _role_label(user["rol"]),
-            "documentos": docs_todas, "rol": user["rol"],
+            "empresas": empresas,
+            "docs_por_empresa": docs_por_empresa,
+            "total_docs": total_docs,
+            "rol": user["rol"],
+        },
+    )
+
+
+@router.get("/documentos/ver/{doc_id}")
+async def ver_documento(request: Request, doc_id: str):
+    """Preview de un documento (admin). Si existe archivo en disco, lo sirve; si no, muestra ficha."""
+    from fastapi.responses import Response
+    user = await get_current_user(request)
+    d = await database.get_documento(doc_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    # ¿Tiene archivo real asociado en la tabla archivos?
+    import urllib.parse
+    p = None
+    try:
+        from pathlib import Path as _Path
+        base = _Path(__file__).resolve().parent.parent
+        cur = await (await database.get_db()).execute(
+            "SELECT ruta FROM archivos WHERE id = ?", (doc_id,)
+        )
+        row = await cur.fetchone()
+        if row:
+            cand = base / row[0]
+            if cand.exists():
+                p = cand
+    except Exception:
+        p = None
+    if p and p.exists():
+        mime = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg",
+                "txt": "text/plain; charset=utf-8", "csv": "text/csv; charset=utf-8"} \
+            .get((p.suffix.lstrip('.')).lower(), "application/octet-stream")
+        return Response(content=p.read_bytes(), media_type=mime)
+    # No hay archivo: devuelve ficha HTML del documento
+    return await request.app.state.render_template(
+        "partials/_documento_preview.html",
+        {
+            "request": request, "doc": d, "user": user,
         },
     )
 

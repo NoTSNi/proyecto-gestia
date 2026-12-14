@@ -1,0 +1,23 @@
+<div class="p-6">
+    <div class="flex items-start justify-between gap-4">
+        <div>
+            <p class="text-xs uppercase tracking-widest text-brand-400 mb-1">Vista previa</p>
+            <h3 class="text-lg font-semibold text-text-primary">{{ doc.nombre }}</h3>
+            <p class="text-sm text-text-tertiary mt-1">{{ doc.tipo }}{% if doc.monto and doc.monto != '—' %} • {{ doc.monto }}{% endif %}</p>
+        </div>
+        <span class="px-3 py-1 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill flex-shrink-0">{{ doc.estado or '—' }}</span>
+    </div>
+    <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
+        <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+            <p class="text-xs text-text-quaternary uppercase">Empresa</p>
+            <p class="font-medium text-text-primary">{{ doc.empresa_nombre or '—' }}</p>
+        </div>
+        <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+            <p class="text-xs text-text-quaternary uppercase">Creado</p>
+            <p class="font-medium text-text-primary">{{ (doc.created_at or '—')[:10] }}</p>
+        </div>
+    </div>
+    <p class="mt-5 text-xs text-text-quaternary bg-surface-800/30 border border-border-subtle rounded-lg p-3">
+        Este documento de demostración no tiene archivo adjunto. En producción aquí se renderizaría el PDF/escaneo real del documento.
+    </p>
+</div>

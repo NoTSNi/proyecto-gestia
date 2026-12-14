@@ -6,37 +6,184 @@
 
 {% block content %}
 <div class="space-y-6 animate-fade-in">
-    <div class="bg-surface-900/50 border border-border-subtle rounded-2xl p-6">
-        <h2 class="text-xl font-semibold tracking-tight">Expedientes de clientes</h2>
-        <p class="text-text-tertiary text-sm mt-1">{{ documentos|length }} documentos en total</p>
-    </div>
-    <section class="bg-surface-900/50 border border-border-subtle rounded-xl overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left text-xs text-text-quaternary uppercase tracking-wider border-b border-border-subtle">
-                        <th class="px-6 py-3">Empresa</th>
-                        <th class="px-6 py-3">Documento</th>
-                        <th class="px-6 py-3">Tipo</th>
-                        <th class="px-6 py-3">Monto</th>
-                        <th class="px-6 py-3">Estado</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-border-subtle">
-                    {% for d in documentos %}
-                    <tr class="hover:bg-surface-800/30 transition-colors">
-                        <td class="px-6 py-4 text-text-secondary">{{ d.empresa_nombre }}</td>
-                        <td class="px-6 py-4 font-medium text-text-primary">{{ d.nombre }}</td>
-                        <td class="px-6 py-4 text-text-tertiary">{{ d.tipo }}</td>
-                        <td class="px-6 py-4 text-text-secondary">{{ d.monto or '—' }}</td>
-                        <td class="px-6 py-4"><span class="px-3 py-1 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill">{{ d.estado }}</span></td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="5" class="px-6 py-10 text-text-tertiary">No hay documentos.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <div class="bg-surface-900/50 border border-border-subtle rounded-2xl p-6 flex items-center justify-between">
+        <div>
+            <h2 class="text-xl font-semibold tracking-tight">Expedientes de clientes</h2>
+            <p class="text-text-tertiary text-sm mt-1">{{ empresas|length }} empresas • {{ total_docs }} documentos</p>
         </div>
-    </section>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <section class="lg:col-span-1 bg-surface-900/50 border border-border-subtle rounded-2xl overflow-hidden">
+            <div class="p-4 border-b border-border-subtle">
+                <label for="buscar-empresa" class="block text-xs font-medium text-text-tertiary mb-2">Buscar empresa</label>
+                <div class="relative">
+                    <svg class="w-4 h-4 absolute left-3 top-2.5 text-text-quaternary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input id="buscar-empresa" type="text" placeholder="Nombre o CIF…"
+                           class="w-full pl-9 pr-3 py-2 bg-surface-800/50 border border-border-subtle rounded-lg text-sm text-text-primary placeholder-text-quaternary focus:outline-none focus:border-brand-500 transition-all">
+                </div>
+            </div>
+            <ul id="lista-empresas" class="divide-y divide-border-subtle max-h-[600px] overflow-y-auto">
+                {% for e in empresas %}
+                <li>
+                    <button data-docs-btn data-empresa-id="{{ e.id }}"
+                            class="w-full text-left px-4 py-3 hover:bg-surface-800/40 transition-colors focus:outline-none focus:ring-1 focus:ring-brand-500 flex items-center justify-between">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-text-primary truncate">{{ e.nombre }}</p>
+                            <p class="text-xs text-text-tertiary">CIF {{ e.nif }}</p>
+                        </div>
+                        <span class="px-2 py-0.5 bg-surface-800 border border-border-subtle text-text-tertiary text-xs rounded-pill">{{ docs_por_empresa[e.id]|length }}</span>
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="lg:col-span-2 bg-surface-900/50 border border-border-subtle rounded-2xl overflow-hidden">
+            <div id="detalle-empresa" class="p-6">
+                <div class="text-center py-12 text-text-tertiary">
+                    <p class="text-sm">Selecciona una empresa para ver sus documentos</p>
+                </div>
+            </div>
+        </section>
+    </div>
 </div>
+
+<div id="preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60">
+    <div class="bg-surface-900 border border-border-subtle rounded-2xl w-full max-w-lg overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3 border-b border-border-subtle">
+            <h4 class="text-sm font-semibold text-text-primary">Vista previa del documento</h4>
+            <button id="preview-close" class="text-text-tertiary hover:text-text-primary"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+        </div>
+        <div id="preview-body" class="max-h-[70vh] overflow-y-auto">Cargando…</div>
+    </div>
+</div>
+
+<script>
+const DATOS = {
+    {% for e in empresas %}
+    "{{ e.id }}": [
+        {% for d in docs_por_empresa[e.id] %}
+        {
+            "id": {{ d.id | tojson }},
+            "nombre": {{ d.nombre | tojson }},
+            "tipo": {{ d.tipo | tojson }},
+            "estado": {{ d.estado or "" | tojson }},
+            "monto": {{ d.monto or "—" | tojson }},
+            "creado": "{{ (d.created_at or "")[:10] }}"
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ],
+    {% endfor %}
+};
+const EMPRESAS = [
+    {% for e in empresas %}
+    {"id": "{{ e.id }}", "nombre": {{ e.nombre | tojson }}, "nif": {{ e.nif | tojson }}, "regimen": {{ e.regimen_iva | tojson }}, "cnae": {{ e.cnae | tojson }}, "direccion": {{ e.direccion | tojson }}, "municipio": {{ e.municipio | tojson }}},
+    {% endfor %}
+];
+
+function renderDetalle(emp) {
+    const docs = DATOS[emp.id] || [];
+    const grupos = {};
+    docs.forEach(d => { (grupos[d.tipo] = grupos[d.tipo] || []).push(d); });
+    const tipos = Object.keys(grupos).sort();
+    const el = document.getElementById('detalle-empresa');
+    el.innerHTML = `
+        <div class="border-b border-border-subtle pb-4 mb-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-semibold text-text-primary">${emp.nombre}</h3>
+                    <p class="text-xs text-text-tertiary">CIF ${emp.nif}</p>
+                </div>
+                <span class="text-xs px-3 py-1 bg-surface-800 border border-border-subtle text-text-tertiary rounded-pill">${docs.length} docs</span>
+            </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4 text-sm">
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">Régimen IVA</p>
+                <p class="font-medium text-text-primary capitalize">${emp.regimen || '—'}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg">
+                <p class="text-xs text-text-quaternary uppercase">CNAE</p>
+                <p class="font-medium text-text-primary">${emp.cnae || '—'}</p>
+            </div>
+            <div class="px-4 py-3 bg-surface-800/40 border border-border-subtle rounded-lg col-span-2">
+                <p class="text-xs text-text-quaternary uppercase">Dirección</p>
+                <p class="font-medium text-text-primary">${emp.direccion || '—'}${emp.municipio ? ', ' + emp.municipio : ''}</p>
+            </div>
+        </div>
+        ${tipos.length ? tipos.map(t => `
+            <details class="mb-2 border border-border-subtle rounded-lg" open>
+                <summary class="px-4 py-3 cursor-pointer hover:bg-surface-800/30 transition-colors flex items-center justify-between">
+                    <span class="text-sm font-medium text-text-primary">${t}</span>
+                    <span class="text-xs px-2 py-0.5 bg-surface-800 border border-border-subtle text-text-tertiary rounded-pill">${grupos[t].length}</span>
+                </summary>
+                <div class="border-t border-border-subtle divide-y divide-border-subtle">
+                    ${grupos[t].map(d => `
+                        <div class="px-4 py-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-text-primary truncate">${d.nombre}</p>
+                                <p class="text-xs text-text-tertiary">${d.monto} • ${d.creado} • ${d.estado}</p>
+                            </div>
+                            <button data-preview="${d.id}" class="px-3 py-1.5 bg-brand-600/20 border border-brand-500/30 text-brand-400 text-xs font-medium rounded hover:bg-brand-600/30 transition-colors flex-shrink-0">
+                                Vista previa
+                            </button>
+                        </div>`).join('')}
+                </div>
+            </details>`).join('') : `<p class="text-sm text-text-tertiary py-6 text-center">Esta empresa aún no tiene documentos.</p>`}
+    `;
+    el.querySelectorAll('[data-preview]').forEach(b => {
+        b.addEventListener('click', () => abrirPreview(b.dataset.preview));
+    });
+}
+
+document.querySelectorAll('[data-docs-btn]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const emp = EMPRESAS.find(x => x.id === btn.dataset.empresaId);
+        if (emp) renderDetalle(emp);
+    });
+});
+
+document.getElementById('buscar-empresa').addEventListener('input', (ev) => {
+    const q = ev.target.value.toLowerCase().trim();
+    document.querySelectorAll('#lista-empresas li').forEach(li => {
+        const b = li.querySelector('button');
+        const nombre = b.querySelector('p:first-child').textContent.toLowerCase();
+        const cif = b.querySelector('p:last-child').textContent.toLowerCase();
+        li.style.display = (q === '' || nombre.includes(q) || cif.includes(q)) ? '' : 'none';
+    });
+});
+
+const modal = document.getElementById('preview-modal');
+const previewBody = document.getElementById('preview-body');
+function abrirPreview(docId) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    previewBody.innerHTML = '<div class="p-6 text-sm text-text-tertiary">Cargando…</div>';
+    fetch('/documentos/ver/' + docId, {headers: {'Accept':'text/html'}})
+        .then(r => {
+            const ct = r.headers.get('content-type') || '';
+            if (ct.includes('text/html')) {
+                return r.text().then(t => { previewBody.innerHTML = t; });
+            } else {
+                window.open('/documentos/ver/' + docId, '_blank');
+                previewBody.innerHTML = '<div class="p-6 text-sm text-text-tertiary">Abriendo el archivo en una pestaña nueva…</div>';
+            }
+        })
+        .catch(() => {
+            previewBody.innerHTML = '<div class="p-6 text-sm text-danger-400">No se pudo cargar la vista previa.</div>';
+        });
+}
+document.getElementById('preview-close').addEventListener('click', () => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+});
+modal.addEventListener('click', (e) => {
+    if (e.target === modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+});
+
+if (document.querySelector('[data-docs-btn]')) {
+    document.querySelector('[data-docs-btn]').click();
+}
+</script>
 {% endblock %}
