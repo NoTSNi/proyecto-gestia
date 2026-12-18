@@ -86,7 +86,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5678/healthz"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -161,23 +161,6 @@ services:
         condition: service_healthy
       localstack:
         condition: service_healthy
-    networks:
-      - gestia_net
-
-  gestia-web:
-    build:
-      context: ./web-ui
-      dockerfile: Dockerfile
-      target: development
-    container_name: gestia-web
-    command: npm run dev -- --host 0.0.0.0 --port 5173
-    volumes:
-      - ./web-ui:/app
-      - /app/node_modules
-    ports:
-      - "5173:5173"
-    depends_on:
-      - gestia-api
     networks:
       - gestia_net
 
